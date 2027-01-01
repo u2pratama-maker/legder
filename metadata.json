@@ -1,0 +1,6 @@
+{
+  "name": "Ledgerly",
+  "description": "Track income, expenditures, categories, and monthly cashflow securely synced to the cloud.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

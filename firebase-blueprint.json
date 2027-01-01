@@ -1,0 +1,168 @@
+{
+  "entities": {
+    "LedgerTransaction": {
+      "title": "LedgerTransaction",
+      "description": "A single income or expenditure entry authored by a user.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the owning user."
+        },
+        "type": {
+          "type": "string",
+          "enum": ["INCOME", "EXPENSE"],
+          "description": "Whether the transaction is income or an expense."
+        },
+        "amountCents": {
+          "type": "integer",
+          "description": "Positive transaction amount in minor currency units (1 to 99999999999)."
+        },
+        "title": {
+          "type": "string",
+          "description": "Short label or merchant description (1 to 80 characters)."
+        },
+        "category": {
+          "type": "string",
+          "enum": [
+            "SALARY",
+            "FREELANCE",
+            "BUSINESS",
+            "INVESTMENT",
+            "GIFT",
+            "REFUND",
+            "OTHER_INCOME",
+            "FOOD",
+            "GROCERIES",
+            "TRANSPORT",
+            "HOUSING",
+            "UTILITIES",
+            "SHOPPING",
+            "HEALTH",
+            "ENTERTAINMENT",
+            "TRAVEL",
+            "EDUCATION",
+            "SUBSCRIPTIONS",
+            "OTHER_EXPENSE"
+          ],
+          "description": "Category key matching transaction type."
+        },
+        "note": {
+          "type": "string",
+          "description": "Optional user note (up to 240 characters). Omitted when empty."
+        },
+        "dateEpochDay": {
+          "type": "integer",
+          "description": "Calendar day of the transaction as days since Unix epoch (0 to 100000)."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server-assigned creation timestamp. Clients must submit FieldValue.serverTimestamp()."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server-assigned last update timestamp. Clients must submit FieldValue.serverTimestamp()."
+        }
+      },
+      "required": ["userId", "type", "amountCents", "title", "category", "dateEpochDay", "createdAt", "updatedAt"]
+    },
+    "UserSettings": {
+      "title": "UserSettings",
+      "description": "Per-user currency and monthly budget preferences.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the owning user."
+        },
+        "currencyCode": {
+          "type": "string",
+          "enum": ["USD", "EUR", "GBP", "JPY", "IDR", "INR", "AUD", "CAD", "SGD"],
+          "description": "ISO 4217 currency code for displaying amounts."
+        },
+        "monthlyBudgetCents": {
+          "type": "integer",
+          "description": "Monthly expenditure target in minor currency units (0 means unset)."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server-assigned creation timestamp. Clients must submit FieldValue.serverTimestamp()."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server-assigned last update timestamp. Clients must submit FieldValue.serverTimestamp()."
+        }
+      },
+      "required": ["userId", "currencyCode", "monthlyBudgetCents", "createdAt", "updatedAt"]
+    },
+    "InvestmentHolding": {
+      "title": "InvestmentHolding",
+      "description": "A user-owned investment position tracking invested capital and current value.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the owning user."
+        },
+        "name": {
+          "type": "string",
+          "description": "Instrument or holding name (1 to 80 characters)."
+        },
+        "assetType": {
+          "type": "string",
+          "enum": ["STOCK", "MUTUAL_FUND", "BOND", "GOLD", "CRYPTO", "DEPOSIT", "PROPERTY", "OTHER"],
+          "description": "Asset class of the investment holding."
+        },
+        "unitsMilli": {
+          "type": "integer",
+          "description": "Quantity scaled by 1000 to preserve up to 3 decimal places."
+        },
+        "costBasisCents": {
+          "type": "integer",
+          "description": "Total invested capital in minor currency units."
+        },
+        "currentValueCents": {
+          "type": "integer",
+          "description": "Latest total market value in minor currency units."
+        },
+        "note": {
+          "type": "string",
+          "description": "Optional user memo (up to 240 characters). Omitted when empty."
+        },
+        "purchaseEpochDay": {
+          "type": "integer",
+          "description": "Initial purchase date as days since Unix epoch (0 to 100000)."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server-assigned creation timestamp. Clients must submit FieldValue.serverTimestamp()."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server-assigned last update timestamp. Clients must submit FieldValue.serverTimestamp()."
+        }
+      },
+      "required": ["userId", "name", "assetType", "unitsMilli", "costBasisCents", "currentValueCents", "purchaseEpochDay", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}/transactions/{transactionId}": {
+      "schema": { "$ref": "#/entities/LedgerTransaction" },
+      "description": "User-owned income and expenditure ledger entries."
+    },
+    "/users/{userId}/settings/{settingId}": {
+      "schema": { "$ref": "#/entities/UserSettings" },
+      "description": "User-owned currency and monthly budget preferences (document ID: preferences)."
+    },
+    "/users/{userId}/investments/{investmentId}": {
+      "schema": { "$ref": "#/entities/InvestmentHolding" },
+      "description": "User-owned investment portfolio holdings."
+    }
+  }
+}

@@ -1,0 +1,186 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Shared Helpers ---
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidCategoryForType(txType, category) {
+      return (txType == 'INCOME' && category in [
+        'SALARY', 'FREELANCE', 'BUSINESS', 'INVESTMENT', 'GIFT', 'REFUND', 'OTHER_INCOME'
+      ]) || (txType == 'EXPENSE' && category in [
+        'FOOD', 'GROCERIES', 'TRANSPORT', 'HOUSING', 'UTILITIES', 'SHOPPING',
+        'HEALTH', 'ENTERTAINMENT', 'TRAVEL', 'EDUCATION', 'SUBSCRIPTIONS', 'OTHER_EXPENSE'
+      ]);
+    }
+
+    // --- Entity Validation Blueprints ---
+    function isValidTransaction(data, userId) {
+      return data.userId is string &&
+             data.userId == userId &&
+             data.userId == request.auth.uid &&
+             data.type is string &&
+             data.type in ['INCOME', 'EXPENSE'] &&
+             data.amountCents is int &&
+             data.amountCents >= 1 &&
+             data.amountCents <= 99999999999 &&
+             data.title is string &&
+             data.title.size() >= 1 &&
+             data.title.size() <= 80 &&
+             data.category is string &&
+             data.category.size() >= 1 &&
+             data.category.size() <= 32 &&
+             isValidCategoryForType(data.type, data.category) &&
+             (!('note' in data) || (data.note is string && data.note.size() <= 240)) &&
+             data.dateEpochDay is int &&
+             data.dateEpochDay >= 0 &&
+             data.dateEpochDay <= 100000 &&
+             data.createdAt is timestamp &&
+             data.updatedAt is timestamp;
+    }
+
+    function isValidUserSettings(data, userId) {
+      return data.userId is string &&
+             data.userId == userId &&
+             data.userId == request.auth.uid &&
+             data.currencyCode is string &&
+             data.currencyCode in ['USD', 'EUR', 'GBP', 'JPY', 'IDR', 'INR', 'AUD', 'CAD', 'SGD'] &&
+             data.monthlyBudgetCents is int &&
+             data.monthlyBudgetCents >= 0 &&
+             data.monthlyBudgetCents <= 99999999999 &&
+             data.createdAt is timestamp &&
+             data.updatedAt is timestamp;
+    }
+
+    function isValidInvestment(data, userId) {
+      return data.userId is string &&
+             data.userId == userId &&
+             data.userId == request.auth.uid &&
+             data.name is string &&
+             data.name.size() >= 1 &&
+             data.name.size() <= 80 &&
+             data.assetType is string &&
+             data.assetType in ['STOCK', 'MUTUAL_FUND', 'BOND', 'GOLD', 'CRYPTO', 'DEPOSIT', 'PROPERTY', 'OTHER'] &&
+             data.unitsMilli is int &&
+             data.unitsMilli >= 1 &&
+             data.unitsMilli <= 999999999999 &&
+             data.costBasisCents is int &&
+             data.costBasisCents >= 1 &&
+             data.costBasisCents <= 99999999999 &&
+             data.currentValueCents is int &&
+             data.currentValueCents >= 0 &&
+             data.currentValueCents <= 99999999999 &&
+             (!('note' in data) || (data.note is string && data.note.size() <= 240)) &&
+             data.purchaseEpochDay is int &&
+             data.purchaseEpochDay >= 0 &&
+             data.purchaseEpochDay <= 100000 &&
+             data.createdAt is timestamp &&
+             data.updatedAt is timestamp;
+    }
+
+    // --- User Transactions Subcollection ---
+    match /users/{userId}/transactions/{transactionId} {
+      allow list: if isOwner(userId);
+      allow get: if isOwner(userId) && isValidId(transactionId);
+
+      allow create: if isOwner(userId) &&
+                       isValidId(transactionId) &&
+                       incoming().keys().hasAll(['userId', 'type', 'amountCents', 'title', 'category', 'dateEpochDay', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'type', 'amountCents', 'title', 'category', 'note', 'dateEpochDay', 'createdAt', 'updatedAt']) &&
+                       incoming().createdAt is timestamp &&
+                       incoming().createdAt <= request.time &&
+                       incoming().updatedAt is timestamp &&
+                       incoming().updatedAt <= request.time &&
+                       isValidTransaction(incoming(), userId);
+
+      allow update: if isOwner(userId) &&
+                       isValidId(transactionId) &&
+                       isValidTransaction(incoming(), userId) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().updatedAt is timestamp &&
+                       incoming().updatedAt <= request.time &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['type', 'amountCents', 'title', 'category', 'note', 'dateEpochDay', 'updatedAt']);
+
+      allow delete: if isOwner(userId) && isValidId(transactionId);
+    }
+
+    // --- User Settings Subcollection ---
+    match /users/{userId}/settings/{settingId} {
+      allow get: if isOwner(userId) && isValidId(settingId) && settingId == 'preferences';
+      allow list: if isOwner(userId);
+
+      allow create: if isOwner(userId) &&
+                       isValidId(settingId) &&
+                       settingId == 'preferences' &&
+                       incoming().keys().hasAll(['userId', 'currencyCode', 'monthlyBudgetCents', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'currencyCode', 'monthlyBudgetCents', 'createdAt', 'updatedAt']) &&
+                       incoming().createdAt is timestamp &&
+                       incoming().createdAt <= request.time &&
+                       incoming().updatedAt is timestamp &&
+                       incoming().updatedAt <= request.time &&
+                       isValidUserSettings(incoming(), userId);
+
+      allow update: if isOwner(userId) &&
+                       isValidId(settingId) &&
+                       settingId == 'preferences' &&
+                       isValidUserSettings(incoming(), userId) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().updatedAt is timestamp &&
+                       incoming().updatedAt <= request.time &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['currencyCode', 'monthlyBudgetCents', 'updatedAt']);
+
+      allow delete: if false;
+    }
+
+    // --- User Investments Subcollection ---
+    match /users/{userId}/investments/{investmentId} {
+      allow list: if isOwner(userId);
+      allow get: if isOwner(userId) && isValidId(investmentId);
+
+      allow create: if isOwner(userId) &&
+                       isValidId(investmentId) &&
+                       incoming().keys().hasAll(['userId', 'name', 'assetType', 'unitsMilli', 'costBasisCents', 'currentValueCents', 'purchaseEpochDay', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'name', 'assetType', 'unitsMilli', 'costBasisCents', 'currentValueCents', 'note', 'purchaseEpochDay', 'createdAt', 'updatedAt']) &&
+                       incoming().createdAt is timestamp &&
+                       incoming().createdAt <= request.time &&
+                       incoming().updatedAt is timestamp &&
+                       incoming().updatedAt <= request.time &&
+                       isValidInvestment(incoming(), userId);
+
+      allow update: if isOwner(userId) &&
+                       isValidId(investmentId) &&
+                       isValidInvestment(incoming(), userId) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().updatedAt is timestamp &&
+                       incoming().updatedAt <= request.time &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['name', 'assetType', 'unitsMilli', 'costBasisCents', 'currentValueCents', 'note', 'purchaseEpochDay', 'updatedAt']);
+
+      allow delete: if isOwner(userId) && isValidId(investmentId);
+    }
+  }
+}
