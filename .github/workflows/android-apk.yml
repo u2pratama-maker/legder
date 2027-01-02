@@ -25,11 +25,19 @@ jobs:
 
       - name: Set up Android SDK
         uses: android-actions/setup-android@v3
-        with:
-          packages: 'platform-tools'
 
+      # The project currently requests API 37, which is not available from
+      # Google's stable SDK repository on this runner. Build against API 36.
       - name: Install Android SDK platform and build tools
-        run: sdkmanager "platforms;android-36" "build-tools;36.0.0"
+        run: |
+          yes | sdkmanager --licenses
+          sdkmanager "platforms;android-36" "build-tools;36.0.0" "platform-tools"
+
+      - name: Align compileSdk and targetSdk with installed SDK
+        run: |
+          sed -i 's/release(37)/release(36)/' app/build.gradle.kts
+          sed -i 's/targetSdk = 37/targetSdk = 36/' app/build.gradle.kts
+          grep -nE 'compileSdk|release\(36\)|targetSdk' app/build.gradle.kts
 
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
