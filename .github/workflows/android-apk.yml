@@ -23,8 +23,6 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      # Do not install the obsolete SDK "tools" package. Recent Android
-      # command-line tools already include sdkmanager.
       - name: Set up Android SDK
         uses: android-actions/setup-android@v3
         with:
@@ -40,6 +38,13 @@ jobs:
           sed -i 's/release(37)/release(36)/' app/build.gradle.kts
           sed -i 's/targetSdk = 37/targetSdk = 36/' app/build.gradle.kts
           grep -nE 'compileSdk|release\\(36\\)|targetSdk' app/build.gradle.kts
+
+      # The Secrets Gradle plugin requires its default properties file even
+      # when no local environment secrets are configured in CI.
+      - name: Prepare environment files for Secrets Gradle plugin
+        run: |
+          touch .env.example
+          touch .env
 
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
