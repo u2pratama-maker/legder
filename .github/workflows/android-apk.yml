@@ -26,11 +26,9 @@ jobs:
       - name: Set up Android SDK
         uses: android-actions/setup-android@v3
         with:
-          # Google removed the legacy "tools" SDK package.
-          # Explicitly request only the still-supported platform-tools package.
           packages: 'platform-tools'
 
-      - name: Install Android SDK platform
+      - name: Install Android SDK platform and build tools
         run: sdkmanager "platforms;android-37" "build-tools;36.0.0"
 
       - name: Set up Gradle
@@ -39,7 +37,7 @@ jobs:
           gradle-version: '9.3.1'
 
       - name: Build debug APK
-        run: gradle --no-daemon :app:assembleDebug
+        run: gradle --no-daemon --stacktrace :app:assembleDebug
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
